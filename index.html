@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Penyihir Hutan - Kastel Tua & 4 Batu Sihir</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body, html {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #0d1710; overflow: hidden; font-family: monospace;
+  }
+  canvas {
+    display: block; width: 100%; height: 100%;
+    image-rendering: pixelated;
+  }
+
+  /* HUD Atas */
+  #hud {
+    position: absolute; top: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+  }
+  .top-left-hud { display: flex; flex-direction: column; gap: 6px; }
+  #minimap-wrap {
+    width: 108px; height: 108px;
+    background: #14532d;
+    border: 3px solid #fde68a; border-radius: 8px;
+    overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #level-badge {
+    background: rgba(28,25,23,0.92); color: #fde047;
+    border: 2px solid #fde68a; border-radius: 6px;
+    padding: 3px 7px; font-size: 11px; font-weight: bold; text-align: center;
+  }
+
+  .top-right-hud {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  .top-right-row {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .hud-icon-btn {
+    pointer-events: auto;
+    height: 34px; padding: 0 8px; border-radius: 6px;
+    background: rgba(28,25,23,0.9); border: 2px solid #fde68a;
+    color: #fde047; font-size: 12px; font-weight: bold;
+    display: flex; justify-content: center; align-items: center; gap: 3px;
+  }
+  .hp-bar-wrap {
+    background: #1c1917; border: 3px solid #f5f5f4; padding: 2px; width: 126px;
+  }
+  #hp-bar { height: 12px; background: #ef4444; width: 100%; transition: width 0.2s; }
+  #boss-bar-wrap {
+    background: #1c1917; border: 2px solid #f87171; padding: 2px; width: 158px; display: none;
+  }
+  #boss-label { color: #fca5a5; font-size: 10px; font-weight: bold; margin-bottom: 2px; text-align: right; }
+  #boss-bar { height: 8px; background: #dc2626; width: 100%; transition: width 0.15s; }
+
+  .stones-hud {
+    display: flex; gap: 6px; background: rgba(0,0,0,0.68);
+    padding: 5px 8px; border: 2px solid #a8a29e; border-radius: 6px;
+  }
+  .stone-dot {
+    width: 16px; height: 16px; border: 2px solid #fff; opacity: 0.25; border-radius: 3px;
+  }
+  .stone-dot.found { opacity: 1; box-shadow: 0 0 8px currentColor; }
+
+  /* Kontrol Kiri */
+  #joystick-base {
+    position: absolute; bottom: 20px; left: 16px;
+    width: 104px; height: 104px; border-radius: 50%;
+    background: rgba(255,255,255,0.18); border: 3px solid rgba(255,255,255,0.52);
+    display: flex; justify-content: center; align-items: center; z-index: 20;
+  }
+  #joystick-stick {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: rgba(255,255,255,0.82); border: 2px solid #292524;
+    position: absolute; pointer-events: none;
+  }
+  #btn-backpack {
+    position: absolute; bottom: 152px; left: 20px;
+    width: 48px; height: 48px; border-radius: 10px;
+    background: #92400e; border: 3px solid #fde68a; color: #fff;
+    font-size: 21px; display: flex; justify-content: center; align-items: center;
+    box-shadow: 0 4px 0 #451a03; z-index: 20;
+  }
+  #btn-backpack:active { transform: translateY(2px); box-shadow: 0 2px 0 #451a03; }
+
+  /* Hotbar gaya Minecraft */
+  #mc-hotbar-area {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    z-index: 22;
+  }
+  .mc-status-row {
+    display: flex; gap: 12px; align-items: center; pointer-events: none;
+    text-shadow: 1px 1px 0 #000;
+  }
+  .mc-hearts, .mc-hunger { display: flex; gap: 1px; }
+  .mc-heart, .mc-drum { width: 10px; height: 10px; font-size: 9px; line-height: 10px; text-align: center; }
+  .mc-xp-line {
+    width: 176px; height: 4px; background: #1e293b; border: 1px solid #090d16; pointer-events: none;
+  }
+  #mc-xp-fill { height: 100%; width: 25%; background: #4ade80; transition: width 0.25s; }
+  .mc-slots {
+    display: flex; gap: 2px; background: #5a6475; border: 2px solid #1e242d;
+    padding: 2px; box-shadow: inset 0 0 0 1px #8c98ab; pointer-events: auto;
+  }
+  .mc-slot {
+    width: 28px; height: 28px; border: 1px solid #2a313d;
+    background: rgba(45, 52, 64, 0.78); color: #fff;
+    display: flex; justify-content: center; align-items: center;
+    font-size: 13px; position: relative; cursor: pointer;
+  }
+  .mc-slot.selected {
+    border: 2px solid #f8fafc;
+    box-shadow: 0 0 0 1px #0f172a, inset 0 0 0 1px #cbd5e1;
+    background: rgba(100, 116, 139, 0.88);
+  }
+  .mc-slot.hidden-slot { display: none; }
+  .mc-count {
+    position: absolute; bottom: 0; right: 2px;
+    font-size: 9px; font-weight: bold; color: #fde047;
+    text-shadow: 1px 1px 0 #000;
+  }
+
+  /* Kontrol Kanan */
+  #right-controls {
+    position: absolute; bottom: 20px; right: 14px;
+    display: flex; align-items: flex-end; gap: 8px; z-index: 20;
+  }
+  .side-col {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .action-btn {
+    border-radius: 50%; color: #fff; font-weight: bold;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    border: 3px solid #fff; text-shadow: 1px 1px 0 #000; position: relative;
+    text-align: center; line-height: 1.05; padding: 2px;
+  }
+  #btn-lock {
+    width: 42px; height: 42px; background: rgba(71,85,105,0.9);
+    box-shadow: 0 3px 0 #1e293b; font-size: 9px;
+  }
+  #btn-lock.active {
+    background: rgba(239,68,68,0.94); border-color: #fde047;
+    box-shadow: 0 0 10px rgba(239,68,68,0.85), 0 3px 0 #7f1d1d;
+  }
+  #btn-ult {
+    width: 52px; height: 52px; font-size: 8px;
+  }
+  .ult-mode-dragon {
+    background: rgba(185,28,28,0.94) !important;
+    border-color: #fde047 !important;
+    box-shadow: 0 0 12px rgba(249,115,22,0.75), 0 4px 0 #7f1d1d !important;
+  }
+  .ult-mode-sword {
+    background: rgba(2,132,199,0.95) !important;
+    border-color: #e0f2fe !important;
+    box-shadow: 0 0 12px rgba(125,211,252,0.85), 0 4px 0 #0c4a6e !important;
+  }
+  #btn-s2 {
+    width: 50px; height: 50px; background: rgba(234,88,12,0.92);
+    box-shadow: 0 4px 0 #7c2d12; font-size: 8px;
+  }
+  #btn-s1 {
+    width: 50px; height: 50px; background: rgba(168,85,247,0.92);
+    box-shadow: 0 4px 0 #581c87; font-size: 8px;
+  }
+  #btn-attack {
+    width: 68px; height: 68px; background: rgba(56,189,248,0.92);
+    box-shadow: 0 4px 0 #0c4a6e; font-size: 9px;
+  }
+  #btn-attack.talk-mode {
+    background: rgba(22,163,74,0.95);
+    border-color: #fde047;
+    box-shadow: 0 0 12px rgba(74,222,128,0.75), 0 4px 0 #14532d;
+  }
+  .action-btn:active { transform: scale(0.92); }
+  .cooldown { opacity: 0.48 !important; }
+  .cd-text {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: rgba(0,0,0,0.68); color: #fde047;
+    font-size: 11px; font-weight: bold;
+    display: none; justify-content: center; align-items: center;
+  }
+
+  /* Kotak Dialog Beranimasi */
+  @keyframes dialogPop {
+    0% { transform: translate(-50%, 16px) scale(0.92); opacity: 0; }
+    100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  }
+  #dialog-box {
+    position: absolute; bottom: 178px; left: 50%; transform: translateX(-50%);
+    width: 88%; max-width: 380px;
+    background: rgba(24, 24, 27, 0.96); border: 3px solid #fde047;
+    border-radius: 8px; padding: 10px 12px; z-index: 26; display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.85);
+    animation: dialogPop 0.22s ease-out;
+  }
+  #dialog-speaker {
+    color: #fde047; font-size: 12px; font-weight: bold; margin-bottom: 4px;
+  }
+  #dialog-msg {
+    color: #f8fafc; font-size: 12px; line-height: 1.45; min-height: 34px;
+  }
+  #dialog-next {
+    margin-top: 8px; padding: 5px 10px; background: #16a34a;
+    border: 2px solid #fff; border-radius: 5px; color: #fff;
+    font-size: 11px; font-weight: bold; float: right;
+  }
+
+  /* Modal & Toast */
+  #modal {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 86%; max-width: 360px; background: #292524; border: 4px solid #fde68a;
+    color: #fff; padding: 16px; border-radius: 10px; z-index: 30; display: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.85);
+  }
+  #modal h3 { margin: 0 0 10px; color: #fde68a; text-align: center; }
+  #modal p { font-size: 12px; line-height: 1.5; margin: 6px 0; }
+  #modal button {
+    margin-top: 12px; width: 100%; padding: 8px; background: #d97706;
+    border: 2px solid #fff; color: #fff; font-weight: bold; border-radius: 6px;
+  }
+  #toast {
+    position: absolute; top: 122px; left: 50%; transform: translateX(-50%);
+    background: rgba(28,25,23,0.94); color: #fde68a; border: 2px solid #fde68a;
+    padding: 6px 12px; border-radius: 6px; font-size: 12px; z-index: 25;
+    display: none; text-align: center; max-width: 82%;
+  }
+
+  @media (max-width: 600px) {
+    #mc-hotbar-area { bottom: 142px; transform: translateX(-50%) scale(0.86); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="top-left-hud">
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="108" height="108"></canvas>
+    </div>
+    <div id="level-badge">LEVEL 1 / 3</div>
+  </div>
+  <div class="top-right-hud">
+    <div class="top-right-row">
+      <div class="hp-bar-wrap"><div id="hp-bar"></div></div>
+      <div id="btn-skill-info" class="hud-icon-btn" title="Penjelasan Skill">📖</div>
+      <div id="btn-fullscreen" class="hud-icon-btn" title="Layar Penuh">⛶</div>
+    </div>
+    <div id="boss-bar-wrap">
+      <div id="boss-label">BOS</div>
+      <div id="boss-bar"></div>
+    </div>
+    <div class="stones-hud">
+      <div id="hud-yellow" class="stone-dot" style="background:#facc15; color:#facc15;"></div>
+      <div id="hud-red" class="stone-dot" style="background:#ef4444; color:#ef4444;"></div>
+      <div id="hud-blue" class="stone-dot" style="background:#3b82f6; color:#3b82f6;"></div>
+      <div id="hud-green" class="stone-dot" style="background:#22c55e; color:#22c55e;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="dialog-box">
+  <div id="dialog-speaker">NPC</div>
+  <div id="dialog-msg"></div>
+  <button id="dialog-next" onclick="closeDialog()">Tutup</button>
+</div>
+
+<div id="btn-backpack">🎒</div>
+<div id="joystick-base"><div id="joystick-stick"></div></div>
+
+<div id="mc-hotbar-area">
+  <div class="mc-status-row">
+    <div class="mc-hearts" id="mc-hearts"></div>
+    <div class="mc-hunger" id="mc-hunger"></div>
+  </div>
+  <div class="mc-xp-line"><div id="mc-xp-fill"></div></div>
+  <div class="mc-slots">
+    <div class="mc-slot selected" id="slot-wand" title="Tongkat Sihir">🪄</div>
+    <div class="mc-slot hidden-slot" id="slot-sword" title="Pedang Berkilau">⚔️</div>
+    <div class="mc-slot hidden-slot" id="slot-meat" title="Daging Mentah">🥩<span class="mc-count" id="cnt-meat">0</span></div>
+    <div class="mc-slot hidden-slot" id="slot-cooked" title="Daging Masak">🍖<span class="mc-count" id="cnt-cooked">0</span></div>
+  </div>
+</div>
+
+<div id="right-controls">
+  <div class="side-col">
+    <div id="btn-lock" class="action-btn active">🎯<span>LOCK</span></div>
+    <div id="btn-ult" class="action-btn ult-mode-dragon">
+      <span id="ult-emoji">🐉</span><span id="ult-name">NAPAS NAGA</span>
+      <div id="cd-ult" class="cd-text"></div>
+    </div>
+  </div>
+  <div class="side-col">
+    <div id="btn-s2" class="action-btn">
+      <span id="s2-emoji">💥</span><span id="s2-name">API GANAS</span>
+      <div id="cd-s2" class="cd-text"></div>
+    </div>
+    <div id="btn-s1" class="action-btn">
+      <span id="s1-emoji">🔥</span><span id="s1-name">TEMBAK API</span>
+      <div id="cd-s1" class="cd-text"></div>
+    </div>
+  </div>
+  <div class="side-col">
+    <div id="btn-attack" class="action-btn">
+      <span id="atk-emoji">🪄</span><span id="atk-name">BASIC</span>
+    </div>
+  </div>
+</div>
+
+<div id="modal">
+  <h3 id="modal-title">Backpack Penyihir</h3>
+  <div id="modal-body"></div>
+  <button onclick="closeModal()">Lanjut</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap');
+const miniCtx = miniCanvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth || 360;
+  canvas.height = window.innerHeight || 640;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// === EFEK SUARA WEB AUDIO ===
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playStepSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(115 + Math.random() * 25, now);
+  osc.frequency.exponentialRampToValueAtTime(48, now + 0.05);
+  gain.gain.setValueAtTime(0.045, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + 0.055);
+}
+
+function playMagicBoltSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(220, now + 0.11);
+  gain.gain.setValueAtTime(0.07, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + 0.12);
+}
+
+function playFireSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(240, now);
+  osc.frequency.exponentialRampToValueAtTime(65, now + 0.22);
+  gain.gain.setValueAtTime(0.11, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + 0.23);
+}
+
+function playSlashSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(640, now);
+  osc.frequency.exponentialRampToValueAtTime(170, now + 0.08);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + 0.085);
+}
+
+function playDragonSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [130, 92, 68].forEach((freq, idx) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+    osc.frequency.exponentialRampToValueAtTime(42, now + idx * 0.08 + 0.35);
+    gain.gain.setValueAtTime(0.12, now + idx * 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.36);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now + idx * 0.08); osc.stop(now + idx * 0.08 + 0.38);
+  });
+}
+
+function playPickupSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [523, 659, 784].forEach((freq, idx) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+    gain.gain.setValueAtTime(0.09, now + idx * 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.12);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.13);
+  });
+}
+
+// === KONFIGURASI DUNIA & 3 LEVEL ===
+const WORLD_W = 2400;
+const WORLD_H = 2000;
+let currentLevel = 1;
+const MAX_LEVEL = 3;
+
+const pond = { x: 1820, y: 1520, rx: 250, ry: 165 };
+
+const LEVEL_CONFIG = {
+  1: {
+    name: 'Hutan Berkabut',
+    grassMain: '#2e6328', grassAlt: '#265320', pathColor: '#8d6e4c',
+    bossType: 'big_skeleton', bossName: 'Raja Tengkorak', bossSkillName: 'Tanah', bossHp: 1550,
+    bossX: 1650, bossY: 420,
+    castleX: 1480, castleY: 640, cookX: 920, cookY: 880
+  },
+  2: {
+    name: 'Hutan Bayangan',
+    grassMain: '#235232', grassAlt: '#1b4227', pathColor: '#785a3c',
+    bossType: 'big_zombie', bossName: 'Raja Zombie Wabah', bossSkillName: 'Gempa', bossHp: 2100,
+    bossX: 420, bossY: 1620,
+    castleX: 560, castleY: 1420, cookX: 1180, cookY: 880
+  },
+  3: {
+    name: 'Hutan Terlarang',
+    grassMain: '#384d24', grassAlt: '#2b3c1b', pathColor: '#6e4730',
+    bossType: 'big_goblin', bossName: 'Panglima Goblin Besi', bossSkillName: 'Besi', bossHp: 2750,
+    bossX: 1320, bossY: 1180,
+    castleX: 1480, castleY: 1180, cookX: 920, cookY: 1160
+  }
+};
+
+// Cooldown terpisah per senjata (60 fps)
+const CD_BASIC_WAND = 24;   // jeda basic attack tongkat
+const CD_BASIC_SWORD = 20;  // jeda basic attack pedang
+const CD_S1_WAND = 180;     // 3s
+const CD_S1_SWORD = 300;    // 5s
+const CD_S2_WAND = 540;     // 9s
+const CD_S2_SWORD = 660;    // 11s
+const CD_ULT_WAND = 1200;   // 20s
+const CD_ULT_SWORD = 1500;  // 25s
+
+const player = {
+  x: WORLD_W / 2, y: WORLD_H / 2,
+  w: 28, h: 32, speed: 3.3,
+  hp: 160, maxHp: 160,
+  dirX: 0, dirY: 1, facing: 1,
+  isMoving: false,
+  basicCdWand: 0, basicCdSword: 0,
+  s1CdWand: 0, s1CdSword: 0,
+  s2CdWand: 0, s2CdSword: 0,
+  ultCdWand: 0, ultCdSword: 0,
+  invuln: 0, walkPhase: 0, stepSoundTimer: 0,
+  attackAnim: 0, attackMax: 12, attackKind: null,
+  blinkTimer: 150, blinkAnim: 0,
+  hasSword: false,
+  selectedSlot: 'wand',
+  rawMeat: 0,
+  cookedMeat: 0
+};
+
+let autoLock = true;
+let lockedTarget = null;
+const LOCK_RANGE = 390;
+
+const houses = [
+  { x: 420, y: 320, w: 68, h: 54, roof: '#b91c1c', wall: '#fde68a' },
+  { x: 540, y: 310, w: 66, h: 52, roof: '#9a3412', wall: '#fef3c7' },
+  { x: 660, y: 330, w: 70, h: 56, roof: '#1d4ed8', wall: '#fde68a' },
+  { x: 440, y: 450, w: 68, h: 54, roof: '#047857', wall: '#fef3c7' },
+  { x: 580, y: 460, w: 66, h: 52, roof: '#b45309', wall: '#fde68a' },
+  { x: 1540, y: 340, w: 68, h: 54, roof: '#991b1b', wall: '#fef3c7' },
+  { x: 340, y: 1180, w: 68, h: 54, roof: '#b45309', wall: '#fde68a' },
+  { x: 1960, y: 980, w: 72, h: 56, roof: '#7c2d12', wall: '#fde68a' }
+];
+
+const npcs = [
+  {
+    id: 'zayn', name: 'Zayn (Pria)', gender: 'M', x: 490, y: 390,
+    shirt: '#2563eb', hair: '#1e293b',
+    hint: 'Chest Pedang Silver muncul acak di map dan sering terlihat berkilau di dekat tepi kolam besar di tenggara!'
+  },
+  {
+    id: 'kael', name: 'Kael (Pria)', gender: 'M', x: 630, y: 400,
+    shirt: '#d97706', hair: '#78350f',
+    hint: 'Cooldown Tongkat Sihir dan Pedang Berkilau sekarang terpisah! Gunakan tombol S1, S2, dan ULT sesuai senjata.'
+  },
+  {
+    id: 'rion', name: 'Rion (Pria)', gender: 'M', x: 1120, y: 980,
+    shirt: '#4f46e5', hair: '#312e81',
+    hint: 'Tiap Boss punya jurus khusus: Boss 1 jurus Tanah, Boss 2 jurus Gempa, dan Boss 3 jurus Besi!'
+  },
+  {
+    id: 'lyra', name: 'Lyra (Wanita)', gender: 'F', x: 520, y: 520,
+    shirt: '#ec4899', hair: '#831843',
+    hint: 'Petunjuk Chest Pedang Silver: cek sekitar pinggiran kolam di arah tenggara dan perhatikan kilau peraknya.'
+  },
+  {
+    id: 'mira', name: 'Mira (Wanita)', gender: 'F', x: 1540, y: 1460,
+    shirt: '#10b981', hair: '#065f46',
+    hint: 'Di dekat kolam ini sering muncul Chest Pedang Silver. Dekati lalu tekan tombol BICARA saat muncul!'
+  }
+];
+
+const stones = [
+  { id: 'yellow', name: 'Batu Kuning', color: '#facc15', x: 260, y: 260, collected: false, hint: 'Pojok Kiri Atas' },
+  { id: 'red', name: 'Batu Merah', color: '#ef4444', x: 2140, y: 260, collected: false, hint: 'Pojok Kanan Atas' },
+  { id: 'blue', name: 'Batu Biru', color: '#3b82f6', x: 260, y: 1740, collected: false, hint: 'Pojok Kiri Bawah' },
+  { id: 'green', name: 'Batu Hijau', color: '#22c55e', x: 2140, y: 1740, collected: false, hint: 'Pojok Kanan Bawah' }
+];
+
+const clues = [
+  { x: WORLD_W/2 + 95, y: WORLD_H/2 - 60, text: 'Kumpulkan 4 Batu Sihir agar Bos muncul! Dekati NPC untuk petunjuk Chest Pedang Silver.' },
+  { x: 520, y: 580, text: 'Batu Kuning ada di Kiri Atas.' },
+  { x: 1780, y: 520, text: 'Batu Merah ada di Kanan Atas.' },
+  { x: 520, y: 1580, text: 'Batu Biru ada di Kiri Bawah.' },
+  { x: 1540, y: 1780, text: 'Batu Hijau ada di Kanan Bawah.' }
+];
+
+const tallTrees = [];
+const grassTufts = [];
+const flowers = [];
+const animals = [];
+const meatDrops = [];
+const enemies = [];
+const projectiles = [];
+const thrusts = [];
+const swordRain = [];
+const dragons = [];
+const slashes = [];
+const bossAttacks = [];
+const particles = [];
+const rainDrops = [];
+const damageTexts = [];
+
+let silverChest = { x: pond.x - pond.rx + 20, y: pond.y, opened: false };
+let chestRespawnTimer = 0;
+let oldCastle = { x: 1480, y: 640 };
+let cookingSpot = { x: 920, y: 880, cookCooldown: 0 };
+let boss = null;
+let bossSpawned = false;
+let isRaining = false;
+let screenShake = 0;
+
+let gamePaused = false;
+let gameOver = false;
+let toastTimer = 0;
+let nearbyNpc = null;
+
+// Animasi dialog
+let dialogActive = false;
+let dialogFullText = '';
+let dialogCharIndex = 0;
+let dialogTypeTimer = 0;
+
+for (let i = 0; i < 95; i++) {
+  rainDrops.push({
+    x: Math.random() * 1400,
+    y: Math.random() * 1000,
+    len: 8 + Math.random() * 8,
+    spd: 9 + Math.random() * 5
+  });
+}
+
+function isInPond(x, y, pad = 10) {
+  return (((x - pond.x) ** 2) / ((pond.rx + pad) ** 2)) + (((y - pond.y) ** 2) / ((pond.ry + pad) ** 2)) <= 1;
+}
+
+function randomizeSilverChestPos() {
+  if (Math.random() < 0.65) {
+    const ang = Math.random() * Math.PI * 2;
+    silverChest.x = pond.x + Math.cos(ang) * (pond.rx + 24);
+    silverChest.y = pond.y + Math.sin(ang) * (pond.ry + 20);
+  } else {
+    silverChest.x = 260 + Math.random() * (WORLD_W - 520);
+    silverChest.y = 260 + Math.random() * (WORLD_H - 520);
+  }
+  silverChest.opened = false;
+}
+
+function getWeaponCdState() {
+  const usingSword = player.hasSword && player.selectedSlot === 'sword';
+  return {
+    usingSword,
+    basicCd: usingSword ? player.basicCdSword : player.basicCdWand,
+    s1Cd: usingSword ? player.s1CdSword : player.s1CdWand,
+    s2Cd: usingSword ? player.s2CdSword : player.s2CdWand,
+    ultCd: usingSword ? player.ultCdSword : player.ultCdWand
+  };
+}
+
+function syncSkillButtons() {
+  const st = getWeaponCdState();
+  const atkEmoji = document.getElementById('atk-emoji');
+  const atkName = document.getElementById('atk-name');
+  const atkBtn = document.getElementById('btn-attack');
+  const s1Emoji = document.getElementById('s1-emoji');
+  const s1Name = document.getElementById('s1-name');
+  const s1Btn = document.getElementById('btn-s1');
+  const s2Emoji = document.getElementById('s2-emoji');
+  const s2Name = document.getElementById('s2-name');
+  const s2Btn = document.getElementById('btn-s2');
+  const ultBtn = document.getElementById('btn-ult');
+  const ultEmoji = document.getElementById('ult-emoji');
+  const ultName = document.getElementById('ult-name');
+
+  if (nearbyNpc && !dialogActive) {
+    atkBtn.classList.add('talk-mode');
+    atkBtn.classList.remove('cooldown');
+    atkEmoji.textContent = '💬';
+    atkName.textContent = 'BICARA';
+  } else {
+    atkBtn.classList.remove('talk-mode');
+    atkBtn.classList.toggle('cooldown', st.basicCd > 0);
+    if (st.usingSword) {
+      atkEmoji.textContent = '⚔️';
+      atkName.textContent = 'TEBAS';
+    } else {
+      atkEmoji.textContent = '🪄';
+      atkName.textContent = 'SIHIR';
+    }
+  }
+
+  if (st.usingSword) {
+    s1Emoji.textContent = '✨';
+    s1Name.textContent = 'TEBAS KILAU';
+    s2Emoji.textContent = '🗡️';
+    s2Name.textContent = 'TUSUK KILAU';
+    ultEmoji.textContent = '🌧️';
+    ultName.textContent = 'HUJAN PEDANG';
+    ultBtn.classList.remove('ult-mode-dragon');
+    ultBtn.classList.add('ult-mode-sword');
+  } else {
+    s1Emoji.textContent = '🔥';
+    s1Name.textContent = 'TEMBAK API';
+    s2Emoji.textContent = '💥';
+    s2Name.textContent = 'API GANAS';
+    ultEmoji.textContent = '🐉';
+    ultName.textContent = 'NAPAS NAGA';
+    ultBtn.classList.remove('ult-mode-sword');
+    ultBtn.classList.add('ult-mode-dragon');
+  }
+
+  const cd1El = document.getElementById('cd-s1');
+  if (st.s1Cd > 0) {
+    s1Btn.classList.add('cooldown');
+    cd1El.style.display = 'flex';
+    cd1El.textContent = Math.ceil(st.s1Cd / 60) + 's';
+  } else {
+    s1Btn.classList.remove('cooldown');
+    cd1El.style.display = 'none';
+  }
+
+  const cd2El = document.getElementById('cd-s2');
+  if (st.s2Cd > 0) {
+    s2Btn.classList.add('cooldown');
+    cd2El.style.display = 'flex';
+    cd2El.textContent = Math.ceil(st.s2Cd / 60) + 's';
+  } else {
+    s2Btn.classList.remove('cooldown');
+    cd2El.style.display = 'none';
+  }
+
+  const cdUEl = document.getElementById('cd-ult');
+  if (st.ultCd > 0) {
+    ultBtn.classList.add('cooldown');
+    cdUEl.style.display = 'flex';
+    cdUEl.textContent = Math.ceil(st.ultCd / 60) + 's';
+  } else {
+    ultBtn.classList.remove('cooldown');
+    cdUEl.style.display = 'none';
+  }
+}
+
+function renderHotbar() {
+  const swordSlot = document.getElementById('slot-sword');
+  const meatSlot = document.getElementById('slot-meat');
+  const cookedSlot = document.getElementById('slot-cooked');
+
+  swordSlot.classList.toggle('hidden-slot', !player.hasSword);
+  meatSlot.classList.toggle('hidden-slot', player.rawMeat <= 0);
+  cookedSlot.classList.toggle('hidden-slot', player.cookedMeat <= 0);
+
+  document.getElementById('cnt-meat').textContent = player.rawMeat;
+  document.getElementById('cnt-cooked').textContent = player.cookedMeat;
+
+  if (!player.hasSword && player.selectedSlot === 'sword') player.selectedSlot = 'wand';
+  if (player.rawMeat <= 0 && player.selectedSlot === 'meat') player.selectedSlot = 'wand';
+  if (player.cookedMeat <= 0 && player.selectedSlot === 'cooked') player.selectedSlot = 'wand';
+
+  document.getElementById('slot-wand').classList.toggle('selected', player.selectedSlot === 'wand');
+  document.getElementById('slot-sword').classList.toggle('selected', player.selectedSlot === 'sword');
+  document.getElementById('slot-meat').classList.toggle('selected', player.selectedSlot === 'meat');
+  document.getElementById('slot-cooked').classList.toggle('selected', player.selectedSlot === 'cooked');
+
+  const heartsEl = document.getElementById('mc-hearts');
+  const hungerEl = document.getElementById('mc-hunger');
+  heartsEl.innerHTML = '';
+  hungerEl.innerHTML = '';
+  const hpRatio = Math.max(0, player.hp / player.maxHp);
+  const fullHearts = Math.ceil(hpRatio * 10);
+  for (let i = 0; i < 10; i++) {
+    const d = document.createElement('div');
+    d.className = 'mc-heart';
+    d.textContent = i < fullHearts ? '❤️' : '🖤';
+    heartsEl.appendChild(d);
+  }
+  const hungerCount = Math.max(3, Math.round(hpRatio * 10));
+  for (let i = 0; i < 10; i++) {
+    const d = document.createElement('div');
+    d.className = 'mc-drum';
+    d.textContent = i < hungerCount ? '🍗' : '🦴';
+    hungerEl.appendChild(d);
+  }
+  const foundCount = stones.filter(s => s.collected).length;
+  const xpPct = Math.min(100, 15 + foundCount * 15 + (currentLevel - 1) * 20);
+  document.getElementById('mc-xp-fill').style.width = xpPct + '%';
+  syncSkillButtons();
+}
+
+function useSlot(slotKey) {
+  initAudio();
+  player.selectedSlot = slotKey;
+  if (slotKey === 'cooked' && player.cookedMeat > 0 && player.hp < player.maxHp) {
+    player.cookedMeat--;
+    player.hp = Math.min(player.maxHp, player.hp + 30);
+    document.getElementById('hp-bar').style.width = (player.hp / player.maxHp * 100) + '%';
+    playPickupSound();
+    showToast('🍖 Makan daging masak (+30 HP)');
+    player.selectedSlot = 'wand';
+  } else if (slotKey === 'meat' && player.rawMeat > 0 && player.hp < player.maxHp) {
+    player.rawMeat--;
+    player.hp = Math.min(player.maxHp, player.hp + 12);
+    document.getElementById('hp-bar').style.width = (player.hp / player.maxHp * 100) + '%';
+    playPickupSound();
+    showToast('🥩 Makan daging mentah (+12 HP)');
+    player.selectedSlot = 'wand';
+  }
+  renderHotbar();
+}
+
+document.getElementById('slot-wand').addEventListener('touchstart', e => { e.preventDefault(); useSlot('wand'); });
+document.getElementById('slot-wand').addEventListener('mousedown', () => useSlot('wand'));
+document.getElementById('slot-sword').addEventListener('touchstart', e => { e.preventDefault(); useSlot('sword'); });
+document.getElementById('slot-sword').addEventListener('mousedown', () => useSlot('sword'));
+document.getElementById('slot-meat').addEventListener('touchstart', e => { e.preventDefault(); useSlot('meat'); });
+document.getElementById('slot-meat').addEventListener('mousedown', () => useSlot('meat'));
+document.getElementById('slot-cooked').addEventListener('touchstart', e => { e.preventDefault(); useSlot('cooked'); });
+document.getElementById('slot-cooked').addEventListener('mousedown', () => useSlot('cooked'));
+
+function spawnDamageText(x, y, amount, color) {
+  damageTexts.push({
+    x, y: y - 14, vy: -1.15,
+    text: '-' + amount, color, life: 42
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  toastTimer = 200;
+}
+
+function openNpcDialog(npc) {
+  dialogActive = true;
+  document.getElementById('dialog-speaker').textContent = `💬 ${npc.name}`;
+  dialogFullText = npc.hint;
+  dialogCharIndex = 0;
+  dialogTypeTimer = 0;
+  document.getElementById('dialog-msg').textContent = '';
+  document.getElementById('dialog-box').style.display = 'block';
+  playPickupSound();
+  syncSkillButtons();
+}
+
+function closeDialog() {
+  dialogActive = false;
+  document.getElementById('dialog-box').style.display = 'none';
+  syncSkillButtons();
+}
+
+function buildWorldEnvironment() {
+  tallTrees.length = 0;
+  grassTufts.length = 0;
+  flowers.length = 0;
+
+  for (let i = 0; i < 110; i++) {
+    const tx = 80 + Math.random() * (WORLD_W - 160);
+    const ty = 80 + Math.random() * (WORLD_H - 160);
+    if (isInPond(tx, ty, 38)) continue;
+    if (Math.hypot(tx - WORLD_W/2, ty - WORLD_H/2) < 150) continue;
+    if (stones.some(s => Math.hypot(tx - s.x, ty - s.y) < 135)) continue;
+    if (houses.some(h => Math.hypot(tx - h.x, ty - h.y) < 95)) continue;
+    if (npcs.some(n => Math.hypot(tx - n.x, ty - n.y) < 85)) continue;
+    if (Math.hypot(tx - silverChest.x, ty - silverChest.y) < 90) continue;
+    if (Math.hypot(tx - oldCastle.x, ty - oldCastle.y) < 140) continue;
+    if (Math.hypot(tx - cookingSpot.x, ty - cookingSpot.y) < 85) continue;
+    tallTrees.push({
+      x: tx, y: ty,
+      tall: 48 + Math.floor(Math.random() * 20),
+      scale: 0.95 + Math.random() * 0.25
+    });
+  }
+
+  for (let i = 0; i < 240; i++) {
+    const gx = 40 + Math.random() * (WORLD_W - 80);
+    const gy = 40 + Math.random() * (WORLD_H - 80);
+    if (isInPond(gx, gy, 8)) continue;
+    grassTufts.push({ x: gx, y: gy, phase: Math.random() * Math.PI * 2 });
+  }
+
+  for (let i = 0; i < 140; i++) {
+    const fx = 40 + Math.random() * (WORLD_W - 80);
+    const fy = 40 + Math.random() * (WORLD_H - 80);
+    if (isInPond(fx, fy, 8)) continue;
+    flowers.push({
+      x: fx, y: fy,
+      color: i % 3 === 0 ? '#fde047' : (i % 3 === 1 ? '#f9a8d4' : '#ffffff')
+    });
+  }
+}
+
+function spawnGuardGroup(cx, cy, types, hpBoost) {
+  types.forEach((type, idx) => {
+    const angle = (idx / types.length) * Math.PI * 2;
+    const baseHp = type === 'bandit' ? 55 : type === 'skeleton' ? 50 : 42;
+    enemies.push({
+      type, isBoss: false,
+      x: cx + Math.cos(angle) * 82,
+      y: cy + Math.sin(angle) * 82,
+      hp: baseHp + hpBoost, maxHp: baseHp + hpBoost,
+      speed: type === 'bandit' ? 0.85 : type === 'skeleton' ? 0.75 : 0.6,
+      hitTimer: 0
+    });
+  });
+}
+
+function setupLevel(lvl) {
+  currentLevel = lvl;
+  const cfg = LEVEL_CONFIG[lvl];
+  document.getElementById('level-badge').textContent = `LEVEL ${lvl} / ${MAX_LEVEL}`;
+
+  player.x = WORLD_W / 2;
+  player.y = WORLD_H / 2;
+  player.hp = Math.min(player.maxHp, player.hp + 40);
+  document.getElementById('hp-bar').style.width = (player.hp / player.maxHp * 100) + '%';
+
+  stones.forEach(s => {
+    s.collected = false;
+    document.getElementById('hud-' + s.id).classList.remove('found');
+  });
+
+  randomizeSilverChestPos();
+  chestRespawnTimer = 0;
+  oldCastle = { x: cfg.castleX, y: cfg.castleY };
+  cookingSpot = { x: cfg.cookX, y: cfg.cookY, cookCooldown: 0 };
+
+  enemies.length = 0;
+  meatDrops.length = 0;
+  projectiles.length = 0;
+  thrusts.length = 0;
+  swordRain.length = 0;
+  dragons.length = 0;
+  slashes.length = 0;
+  bossAttacks.length = 0;
+  particles.length = 0;
+  damageTexts.length = 0;
+  boss = null;
+  bossSpawned = false;
+  isRaining = false;
+  screenShake = 0;
+  document.getElementById('boss-bar-wrap').style.display = 'none';
+
+  const hpBoost = (lvl - 1) * 20;
+  spawnGuardGroup(260, 260, ['bandit', 'bandit', 'slime'], hpBoost);
+  spawnGuardGroup(2140, 260, ['skeleton', 'skeleton', 'bandit'], hpBoost);
+  spawnGuardGroup(260, 1740, ['slime', 'skeleton', 'bandit'], hpBoost);
+  spawnGuardGroup(2140, 1740, ['bandit', 'skeleton', 'slime'], hpBoost);
+
+  if (animals.length === 0) {
+    const animalTypes = ['rabbit', 'deer', 'squirrel'];
+    for (let i = 0; i < 20; i++) {
+      animals.push({
+        type: animalTypes[i % animalTypes.length],
+        x: 260 + Math.random() * (WORLD_W - 520),
+        y: 260 + Math.random() * (WORLD_H - 520),
+        vx: 0, vy: 0, facing: 1,
+        hp: 12,
+        moveTimer: Math.floor(Math.random() * 90),
+        hopTimer: Math.random() * 20,
+        hitTimer: 0
+      });
+    }
+  } else {
+    animals.forEach(a => { a.hp = 12; a.hitTimer = 0; });
+  }
+
+  buildWorldEnvironment();
+  renderHotbar();
+  showToast(`🌲 Level ${lvl}: ${cfg.name} — Kumpulkan 4 batu untuk memanggil Bos!`);
+}
+
+setupLevel(1);
+
+function spawnBossIfReady() {
+  if (bossSpawned) return;
+  if (!stones.every(s => s.collected)) return;
+
+  const cfg = LEVEL_CONFIG[currentLevel];
+  bossSpawned = true;
+  isRaining = true;
+  boss = {
+    type: cfg.bossType,
+    name: cfg.bossName,
+    skillType: cfg.bossSkillName,
+    isBoss: true,
+    x: cfg.bossX,
+    y: cfg.bossY,
+    hp: cfg.bossHp,
+    maxHp: cfg.bossHp,
+    speed: 0.72 + (currentLevel - 1) * 0.1,
+    skillCd: 150,
+    hitTimer: 0
+  };
+  enemies.push(boss);
+  playDragonSound();
+  showToast(`⚠️ ${cfg.bossName} (HP ${cfg.bossHp}) muncul dengan jurus ${cfg.bossSkillName}!`);
+}
+
+function triggerBossSpecialSkill(b) {
+  const dx = player.x - b.x;
+  const dy = player.y - b.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const nx = dx / dist;
+  const ny = dy / dist;
+
+  if (b.skillType === 'Tanah') {
+    // Jurus Boss 1: Tanah — pilar batu/tanah muncul di sekitar jalur target
+    playDragonSound();
+    screenShake = 8;
+    for (let i = 1; i <= 4; i++) {
+      const px = b.x + nx * (i * 58) + (Math.random() - 0.5) * 24;
+      const py = b.y + ny * (i * 58) + (Math.random() - 0.5) * 24;
+      bossAttacks.push({
+        kind: 'earth', x: px, y: py,
+        radius: 26, dmg: 14, life: 36, maxLife: 36, hit: false
+      });
+    }
+  } else if (b.skillType === 'Gempa') {
+    // Jurus Boss 2: Gempa — gelombang gempa melingkar & getaran layar
+    playDragonSound();
+    screenShake = 14;
+    bossAttacks.push({
+      kind: 'quake', x: b.x, y: b.y,
+      radius: 36, maxRadius: 195, dmg: 16, life: 34, maxLife: 34, hit: false
+    });
+  } else {
+    // Jurus Boss 3: Besi — proyektil bilah besi tajam meluncur cepat
+    playSlashSound();
+    screenShake = 6;
+    for (let s = -1; s <= 1; s++) {
+      const ang = Math.atan2(ny, nx) + s * 0.22;
+      bossAttacks.push({
+        kind: 'iron', x: b.x + Math.cos(ang) * 24, y: b.y + Math.sin(ang) * 24,
+        vx: Math.cos(ang) * 5.8, vy: Math.sin(ang) * 5.8,
+        angle: ang, radius: 14, dmg: 18, life: 75, hit: false
+      });
+    }
+  }
+}
+
+// === FULLSCREEN & PENJELASAN SKILL ===
+document.getElementById('btn-fullscreen').addEventListener('click', () => {
+  initAudio();
+  const docEl = document.documentElement;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    if (docEl.requestFullscreen) docEl.requestFullscreen().catch(() => {});
+    else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+  } else {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
+});
+
+document.getElementById('btn-skill-info').addEventListener('click', () => {
+  initAudio();
+  gamePaused = true;
+  document.getElementById('modal-title').textContent = '📖 Daftar & Penjelasan Jurus';
+  document.getElementById('modal-body').innerHTML = `
+    <p><strong>🪄 Tongkat Sihir (Cooldown Terpisah):</strong></p>
+    <p>• <em>Basic</em>: sihir biasa (2 dmg, jeda singkat)</p>
+    <p>• <em>S1 Tembakan Api</em>: 1 bola api (Dmg 25–35, CD 3s)</p>
+    <p>• <em>S2 Api Ganas</em>: 4 bola api bertubi bergantian (Dmg 150–195, CD 9s)</p>
+    <p>• <em>ULT Napas Naga</em>: semburan api 3 detik (Dmg 365–500, CD 20s)</p>
+    <p><strong>⚔️ Pedang Berkilau (Cooldown Terpisah):</strong></p>
+    <p>• <em>Basic</em>: tebasan biasa (4 dmg, jeda singkat)</p>
+    <p>• <em>S1 Tebasan Berkilaunya</em>: 3 tebasan cepat (Dmg 50–70, CD 5s)</p>
+    <p>• <em>S2 Tusukan Berkilaunya</em>: tusukan cepat ke lawan (Dmg 110–175, CD 11s)</p>
+    <p>• <em>ULT Hujan Pedang</em>: hujan pedang dari atas ke target (Dmg 465–655, CD 25s)</p>
+    <p><strong>👑 Jurus Boss:</strong> Bos 1 (<em>Tanah</em>), Bos 2 (<em>Gempa</em>), Bos 3 (<em>Besi</em>).</p>
+  `;
+  document.getElementById('modal').style.display = 'block';
+});
+
+// === KONTROL INPUT ===
+let joyActive = false, joyDx = 0, joyDy = 0;
+const joyBase = document.getElementById('joystick-base');
+const joyStick = document.getElementById('joystick-stick');
+
+function handleJoy(e) {
+  if (!joyActive) return;
+  const touch = e.touches ? e.touches[0] : e;
+  const rect = joyBase.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = touch.clientX - cx;
+  let dy = touch.clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  const max = 36;
+  if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+  joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyDx = dx / max;
+  joyDy = dy / max;
+}
+
+joyBase.addEventListener('touchstart', e => { initAudio(); joyActive = true; handleJoy(e); });
+joyBase.addEventListener('touchmove', handleJoy);
+joyBase.addEventListener('touchend', () => {
+  joyActive = false; joyDx = 0; joyDy = 0;
+  joyStick.style.transform = 'translate(0, 0)';
+});
+
+const keys = {};
+window.addEventListener('keydown', e => { initAudio(); keys[e.key.toLowerCase()] = true; });
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+const lockBtn = document.getElementById('btn-lock');
+function toggleLock() {
+  initAudio();
+  autoLock = !autoLock;
+  lockBtn.classList.toggle('active', autoLock);
+  showToast(autoLock ? '🎯 Auto Lock: AKTIF' : '🎯 Auto Lock: MATI');
+}
+lockBtn.addEventListener('touchstart', e => { e.preventDefault(); toggleLock(); });
+lockBtn.addEventListener('mousedown', toggleLock);
+
+document.getElementById('btn-attack').addEventListener('touchstart', e => { e.preventDefault(); initAudio(); castBasicOrTalk(); });
+document.getElementById('btn-attack').addEventListener('mousedown', () => { initAudio(); castBasicOrTalk(); });
+
+document.getElementById('btn-s1').addEventListener('touchstart', e => { e.preventDefault(); initAudio(); castJurus1(); });
+document.getElementById('btn-s1').addEventListener('mousedown', () => { initAudio(); castJurus1(); });
+
+document.getElementById('btn-s2').addEventListener('touchstart', e => { e.preventDefault(); initAudio(); castJurus2(); });
+document.getElementById('btn-s2').addEventListener('mousedown', () => { initAudio(); castJurus2(); });
+
+document.getElementById('btn-ult').addEventListener('touchstart', e => { e.preventDefault(); initAudio(); castUltimate(); });
+document.getElementById('btn-ult').addEventListener('mousedown', () => { initAudio(); castUltimate(); });
+
+document.getElementById('btn-backpack').addEventListener('touchstart', e => { e.preventDefault(); initAudio(); openBackpack(); });
+document.getElementById('btn-backpack').addEventListener('mousedown', () => { initAudio(); openBackpack(); });
+
+function findNearestEnemy() {
+  let best = null;
+  let bestDist = LOCK_RANGE;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    const d = Math.hypot(e.x - player.x, e.y - player.y);
+    if (d < bestDist) { bestDist = d; best = e; }
+  }
+  return best;
+}
+
+function getAimVector() {
+  if (autoLock && lockedTarget && enemies.indexOf(lockedTarget) !== -1) {
+    const dx = lockedTarget.x - player.x;
+    const dy = lockedTarget.y - player.y;
+    const len = Math.hypot(dx, dy) || 1;
+    if (len <= LOCK_RANGE) {
+      if (Math.abs(dx) > 2) player.facing = dx > 0 ? 1 : -1;
+      return { x: dx / len, y: dy / len };
+    }
+  }
+  const len = Math.hypot(player.dirX, player.dirY) || 1;
+  return { x: player.dirX / len, y: player.dirY / len };
+}
+
+function applyDamageToEnemy(e, dmg, color) {
+  if (!e || e.hp <= 0) return;
+  e.hp -= dmg;
+  e.hitTimer = 7;
+  spawnDamageText(e.x, e.y - (e.isBoss ? 22 : 0), dmg, color);
+  if (e.hp <= 0) {
+    for (let k = 0; k < (e.isBoss ? 26 : 9); k++) {
+      particles.push({
+        x: e.x, y: e.y,
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: (Math.random() - 0.5) * 4.5,
+        life: 24, color: e.isBoss ? '#fde047' : '#f97316'
+      });
+    }
+    const idx = enemies.indexOf(e);
+    if (idx !== -1) enemies.splice(idx, 1);
+    if (e.isBoss) {
+      boss = null;
+      isRaining = false;
+      document.getElementById('boss-bar-wrap').style.display = 'none';
+      playPickupSound();
+      if (currentLevel < MAX_LEVEL) {
+        gamePaused = true;
+        document.getElementById('modal-title').textContent = `🏆 Bos Level ${currentLevel} Tumbang!`;
+        document.getElementById('modal-body').innerHTML = `<p>Kamu mengalahkan <strong>${e.name}</strong>! Hujan reda dan kamu siap masuk ke <strong>Level ${currentLevel + 1}</strong>.</p>`;
+        document.getElementById('modal').style.display = 'block';
+        document.getElementById('modal').dataset.nextLevel = '1';
+      } else {
+        gameOver = true;
+        document.getElementById('modal-title').textContent = '👑 Juara Hutan!';
+        document.getElementById('modal-body').innerHTML = '<p>Luar biasa! Semua bos dari Level 1 sampai Level 3 berhasil dikalahkan!</p>';
+        document.getElementById('modal').style.display = 'block';
+      }
+    }
+  }
+}
+
+function damageAnimalsInArc(cx, cy, radius, dmg) {
+  for (let i = animals.length - 1; i >= 0; i--) {
+    const a = animals[i];
+    if (Math.hypot(a.x - cx, a.y - cy) <= radius) {
+      a.hp -= dmg;
+      a.hitTimer = 6;
+      spawnDamageText(a.x, a.y, dmg, '#fde047');
+      if (a.hp <= 0) {
+        meatDrops.push({ x: a.x, y: a.y });
+        animals.splice(i, 1);
+        playPickupSound();
+      }
+    }
+  }
+}
+
+function damagePlayer(dmg, labelColor = '#f87171') {
+  if (player.invuln > 0 || gamePaused || gameOver) return;
+  player.hp -= dmg;
+  player.invuln = 48;
+  spawnDamageText(player.x, player.y, dmg, labelColor);
+  document.getElementById('hp-bar').style.width = Math.max(0, player.hp / player.maxHp * 100) + '%';
+  renderHotbar();
+  if (player.hp <= 0) {
+    gameOver = true;
+    document.getElementById('modal-title').textContent = '💀 Kalah!';
+    document.getElementById('modal-body').innerHTML = '<p>Penyihir kehabisan nyawa. Coba lagi untuk menaklukkan hutan!</p>';
+    document.getElementById('modal').style.display = 'block';
+  }
+}
+
+// Basic Attack (sihir biasa untuk tongkat, tebasan biasa untuk pedang) atau Bicara saat dekat NPC
+function castBasicOrTalk() {
+  if (gamePaused || gameOver) return;
+  if (nearbyNpc && !dialogActive) {
+    openNpcDialog(nearbyNpc);
+    return;
+  }
+
+  const usingSword = player.hasSword && player.selectedSlot === 'sword';
+  if (usingSword) {
+    if (player.basicCdSword > 0) return;
+    player.basicCdSword = CD_BASIC_SWORD;
+    player.attackMax = 10;
+    player.attackAnim = 10;
+    player.attackKind = 'basic_sword';
+    playSlashSound();
+    const aim = getAimVector();
+    const angle = Math.atan2(aim.y, aim.x);
+    const hitX = player.x + aim.x * 26;
+    const hitY = player.y + aim.y * 26;
+    slashes.push({ x: hitX, y: hitY, angle, life: 7 });
+    for (let j = 0; j < enemies.length; j++) {
+      const e = enemies[j];
+      const rad = e.isBoss ? 36 : 24;
+      if (Math.hypot(hitX - e.x, hitY - e.y) <= 46 + rad) {
+        applyDamageToEnemy(e, 4, '#e2e8f0');
+      }
+    }
+    damageAnimalsInArc(hitX, hitY, 38, 4);
+  } else {
+    if (player.basicCdWand > 0) return;
+    player.basicCdWand = CD_BASIC_WAND;
+    player.attackMax = 10;
+    player.attackAnim = 10;
+    player.attackKind = 'basic_wand';
+    playMagicBoltSound();
+    const aim = getAimVector();
+    projectiles.push({
+      x: player.x + aim.x * 12, y: player.y + aim.y * 12,
+      vx: aim.x * 7.4, vy: aim.y * 7.4,
+      life: 34, dmg: 2,
+      color: '#38bdf8', radius: 6,
+      kind: 'magic_basic'
+    });
+    damageAnimalsInArc(player.x + aim.x * 22, player.y + aim.y * 22, 26, 2);
+  }
+}
+
+// Jurus 1: Tembakan Api (Tongkat, Dmg 25-35, CD 3s) / Tebasan Berkilaunya (Pedang, 3x tebasan, Dmg 50-70, CD 5s)
+function castJurus1() {
+  if (gamePaused || gameOver) return;
+  const usingSword = player.hasSword && player.selectedSlot === 'sword';
+  if (usingSword) {
+    if (player.s1CdSword > 0) return;
+    player.s1CdSword = CD_S1_SWORD;
+    player.attackMax = 15;
+    player.attackAnim = 15;
+    player.attackKind = 's1_sword';
+    const aim = getAimVector();
+    const angle = Math.atan2(aim.y, aim.x);
+    const totalDmg = 50 + Math.floor(Math.random() * 21);
+    const eachDmg = Math.max(1, Math.round(totalDmg / 3));
+
+    for (let k = 0; k < 3; k++) {
+      setTimeout(() => {
+        if (gamePaused || gameOver) return;
+        playSlashSound();
+        const hitX = player.x + aim.x * (28 + k * 8);
+        const hitY = player.y + aim.y * (28 + k * 8);
+        slashes.push({ x: hitX, y: hitY, angle: angle + (k - 1) * 0.35, life: 9 });
+        for (let j = 0; j < enemies.length; j++) {
+          const e = enemies[j];
+          const rad = e.isBoss ? 38 : 26;
+          if (Math.hypot(hitX - e.x, hitY - e.y) <= 56 + rad) {
+            applyDamageToEnemy(e, eachDmg, '#67e8f9');
+          }
+        }
+        damageAnimalsInArc(hitX, hitY, 44, eachDmg);
+      }, k * 90);
+    }
+  } else {
+    if (player.s1CdWand > 0) return;
+    player.s1CdWand = CD_S1_WAND;
+    player.attackMax = 12;
+    player.attackAnim = 12;
+    player.attackKind = 's1_wand';
+    playFireSound();
+    const aim = getAimVector();
+    const dmg = 25 + Math.floor(Math.random() * 11);
+    projectiles.push({
+      x: player.x + aim.x * 14, y: player.y + aim.y * 14,
+      vx: aim.x * 6.5, vy: aim.y * 6.5,
+      life: 62, dmg,
+      color: '#fb923c', radius: 11,
+      kind: 'fire1'
+    });
+  }
+  syncSkillButtons();
+}
+
+// Jurus 2: Api Ganas (Tongkat, Dmg 150-195, CD 9s) / Tusukan Berkilaunya (Pedang, Dmg 110-175, CD 11s)
+function castJurus2() {
+  if (gamePaused || gameOver) return;
+  const usingSword = player.hasSword && player.selectedSlot === 'sword';
+  const aim = getAimVector();
+  const angle = Math.atan2(aim.y, aim.x);
+
+  if (usingSword) {
+    if (player.s2CdSword > 0) return;
+    player.s2CdSword = CD_S2_SWORD;
+    player.attackMax = 16;
+    player.attackAnim = 16;
+    player.attackKind = 's2_sword';
+    playSlashSound();
+    const dmg = 110 + Math.floor(Math.random() * 66);
+    const dash = 110;
+    const nx = Math.max(30, Math.min(WORLD_W - 30, player.x + aim.x * dash));
+    const ny = Math.max(30, Math.min(WORLD_H - 30, player.y + aim.y * dash));
+    if (!isInPond(nx, ny, 8)) {
+      player.x = nx;
+      player.y = ny;
+    }
+    thrusts.push({ x: player.x + aim.x * 24, y: player.y + aim.y * 24, angle, life: 12 });
+    for (let j = 0; j < enemies.length; j++) {
+      const e = enemies[j];
+      const rad = e.isBoss ? 40 : 28;
+      if (Math.hypot(player.x + aim.x * 16 - e.x, player.y + aim.y * 16 - e.y) <= 68 + rad) {
+        applyDamageToEnemy(e, dmg, '#bae6fd');
+      }
+    }
+    damageAnimalsInArc(player.x + aim.x * 22, player.y + aim.y * 22, 50, dmg);
+  } else {
+    if (player.s2CdWand > 0) return;
+    player.s2CdWand = CD_S2_WAND;
+    player.attackMax = 16;
+    player.attackAnim = 16;
+    player.attackKind = 's2_wand';
+    const totalDmg = 150 + Math.floor(Math.random() * 46);
+    const dmgList = [
+      Math.round(totalDmg * 0.22),
+      Math.round(totalDmg * 0.26),
+      Math.round(totalDmg * 0.24),
+      Math.max(1, totalDmg - Math.round(totalDmg * 0.22) - Math.round(totalDmg * 0.26) - Math.round(totalDmg * 0.24))
+    ];
+    for (let i = 0; i < 4; i++) {
+      setTimeout(() => {
+        if (gamePaused || gameOver) return;
+        playFireSound();
+        const curAim = getAimVector();
+        const spread = (i - 1.5) * 0.08;
+        const cs = Math.cos(spread), sn = Math.sin(spread);
+        const vx = (curAim.x * cs - curAim.y * sn) * 6.5;
+        const vy = (curAim.x * sn + curAim.y * cs) * 6.5;
+        projectiles.push({
+          x: player.x + curAim.x * 16, y: player.y + curAim.y * 16,
+          vx, vy, life: 65,
+          dmg: dmgList[i],
+          color: i % 2 === 0 ? '#ef4444' : '#facc15',
+          radius: 11,
+          kind: 'fire4'
+        });
+      }, i * 135);
+    }
+  }
+  syncSkillButtons();
+}
+
+// Ultimate: Napas Naga (Tongkat, 3s, Dmg 365-500, CD 20s) / Hujan Pedang (Pedang, ke target, Dmg 465-655, CD 25s)
+function castUltimate() {
+  if (gamePaused || gameOver) return;
+  const usingSword = player.hasSword && player.selectedSlot === 'sword';
+
+  if (usingSword) {
+    if (player.ultCdSword > 0) return;
+    player.ultCdSword = CD_ULT_SWORD;
+    player.attackMax = 22;
+    player.attackAnim = 22;
+    player.attackKind = 'ult_sword';
+    const aim = getAimVector();
+    const target = (autoLock && lockedTarget && lockedTarget.hp > 0)
+      ? lockedTarget
+      : (boss || enemies[0] || { x: player.x + aim.x * 140, y: player.y + aim.y * 140, hp: 1 });
+    const totalDmg = 465 + Math.floor(Math.random() * 191);
+    const drops = 10;
+    const perDrop = Math.max(1, Math.round(totalDmg / drops));
+    showToast('🌧️⚔️ HUJAN PEDANG ke target!');
+
+    for (let i = 0; i < drops; i++) {
+      setTimeout(() => {
+        if (gamePaused || gameOver) return;
+        playSlashSound();
+        const baseX = (target && target.hp > 0) ? target.x : (player.x + aim.x * 140);
+        const baseY = (target && target.hp > 0) ? target.y : (player.y + aim.y * 140);
+        const tx = baseX + (Math.random() - 0.5) * 86;
+        const ty = baseY + (Math.random() - 0.5) * 86;
+        swordRain.push({
+          x: tx + 26, y: ty - 190,
+          tx, ty, dmg: perDrop
+        });
+      }, i * 115);
+    }
+  } else {
+    if (player.ultCdWand > 0) return;
+    player.ultCdWand = CD_ULT_WAND;
+    player.attackMax = 24;
+    player.attackAnim = 24;
+    player.attackKind = 'ult_wand';
+    playDragonSound();
+    const totalDmg = 365 + Math.floor(Math.random() * 136);
+    const ticks = 12;
+    const dmgPerTick = Math.max(1, Math.round(totalDmg / ticks));
+    showToast('🐉 NAPAS NAGA selama 3 detik!');
+
+    for (let t = 0; t < ticks; t++) {
+      setTimeout(() => {
+        if (gamePaused || gameOver) return;
+        const curAim = getAimVector();
+        const ang = Math.atan2(curAim.y, curAim.x);
+        const beamLen = 250;
+        dragons.push({
+          x: player.x + curAim.x * 36,
+          y: player.y + curAim.y * 36,
+          vx: curAim.x * 2.2,
+          vy: curAim.y * 2.2,
+          angle: ang,
+          life: 14,
+          beamLen,
+          dmg: dmgPerTick
+        });
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          const e = enemies[j];
+          const dx = e.x - player.x;
+          const dy = e.y - player.y;
+          const proj = dx * curAim.x + dy * curAim.y;
+          const perp = Math.abs(dx * (-curAim.y) + dy * curAim.x);
+          const rad = e.isBoss ? 48 : 34;
+          if (proj > -10 && proj < beamLen + rad && perp < 38 + rad) {
+            applyDamageToEnemy(e, dmgPerTick, '#fde047');
+          }
+        }
+      }, t * 250);
+    }
+  }
+  syncSkillButtons();
+}
+
+function openBackpack() {
+  gamePaused = true;
+  document.getElementById('modal-title').textContent = '🎒 Backpack Penyihir';
+  let html = `<p><strong>Senjata:</strong> ${player.hasSword ? '⚔️ Pedang Berkilau (Tersedia di Hotbar)' : '🪄 Tongkat Sihir'}</p>`;
+  html += `<p><strong>Daging:</strong> 🥩 Mentah: ${player.rawMeat} | 🍖 Masak: ${player.cookedMeat}</p>`;
+  html += '<p><strong>Batu Sihir Level Ini:</strong></p>';
+  stones.forEach(s => {
+    html += `<p style="color:${s.collected ? s.color : '#a8a29e'}">
+      ${s.collected ? '✅' : '⬜'} ${s.name} — <em>${s.collected ? 'Terkumpul' : s.hint}</em>
+    </p>`;
+  });
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal').style.display = 'block';
+}
+
+function closeModal() {
+  const modal = document.getElementById('modal');
+  const goNext = modal.dataset.nextLevel === '1';
+  modal.dataset.nextLevel = '';
+  modal.style.display = 'none';
+  if (gameOver) { location.reload(); return; }
+  gamePaused = false;
+  if (goNext) setupLevel(currentLevel + 1);
+}
+
+// === MENGGAMBAR GRAFIS PIKSEL ===
+function drawPond() {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#0284c7';
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#38bdf8';
+  ctx.stroke();
+
+  const wave = Math.sin(Date.now() * 0.004) * 6;
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(pond.x - 80 + wave, pond.y - 24, 26, 4);
+  ctx.fillRect(pond.x + 40 - wave, pond.y + 20, 30, 4);
+  ctx.restore();
+}
+
+function drawHouse(h) {
+  ctx.save();
+  ctx.translate(Math.round(h.x), Math.round(h.y));
+
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.fillRect(-h.w / 2 + 4, h.h / 2 - 3, h.w, 8);
+
+  ctx.fillStyle = h.wall;
+  ctx.fillRect(-h.w / 2 + 4, -8, h.w - 8, h.h / 2 + 6);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillRect(-h.w / 2 + 4, -8, 5, h.h / 2 + 6);
+
+  ctx.fillStyle = h.roof;
+  ctx.fillRect(-h.w / 2 - 2, -16, h.w + 4, 10);
+  ctx.fillRect(-h.w / 2 + 6, -24, h.w - 12, 8);
+  ctx.fillRect(-h.w / 2 + 14, -30, h.w - 28, 6);
+
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(-6, 4, 12, 16);
+  ctx.fillStyle = '#7dd3fc';
+  ctx.fillRect(-20, 2, 9, 8);
+  ctx.fillRect(11, 2, 9, 8);
+
+  ctx.restore();
+}
+
+function drawNpc(n) {
+  ctx.save();
+  const bob = Math.sin(Date.now() * 0.005 + n.x) * 1.5;
+  ctx.translate(Math.round(n.x), Math.round(n.y + bob));
+
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(-8, 12, 16, 4);
+
+  ctx.fillStyle = n.shirt;
+  ctx.fillRect(-7, 0, 14, 12);
+
+  ctx.fillStyle = '#fed7aa';
+  ctx.fillRect(-6, -12, 12, 11);
+
+  ctx.fillStyle = n.hair;
+  ctx.fillRect(-7, -14, 14, 4);
+  if (n.gender === 'F') {
+    ctx.fillRect(-8, -11, 3, 10);
+    ctx.fillRect(5, -11, 3, 10);
+  }
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-4, -8, 2, 3);
+  ctx.fillRect(2, -8, 2, 3);
+
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(n.name.split(' ')[0], 0, -18);
+
+  if (nearbyNpc === n) {
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(-2, -27, 4, 4);
+  }
+
+  ctx.restore();
+}
+
+function drawOldCastle(c) {
+  ctx.save();
+  ctx.translate(Math.round(c.x), Math.round(c.y));
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(-52, 24, 104, 12);
+
+  ctx.fillStyle = '#57534e';
+  ctx.fillRect(-46, -22, 92, 48);
+  ctx.fillStyle = '#44403c';
+  ctx.fillRect(-46, -22, 14, 48);
+  ctx.fillRect(32, -22, 14, 48);
+
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(-54, -42, 22, 68);
+  ctx.fillRect(32, -42, 22, 68);
+
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(-57, -50, 28, 9);
+  ctx.fillRect(29, -50, 28, 9);
+  ctx.fillRect(-52, -56, 18, 6);
+  ctx.fillRect(34, -56, 18, 6);
+
+  ctx.fillStyle = '#1c1917';
+  ctx.fillRect(-12, 4, 24, 22);
+
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(-26, -12, 8, 6);
+  ctx.fillRect(18, -4, 9, 5);
+  ctx.fillRect(-42, 6, 7, 5);
+
+  ctx.restore();
+}
+
+function drawCookingSpot(sp) {
+  ctx.save();
+  ctx.translate(Math.round(sp.x), Math.round(sp.y));
+
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(-14, 8, 28, 6);
+
+  ctx.fillStyle = '#78716c';
+  ctx.fillRect(-12, 2, 6, 6);
+  ctx.fillRect(6, 2, 6, 6);
+  ctx.fillRect(-6, 6, 12, 5);
+
+  const flick = Math.sin(Date.now() * 0.015) * 2;
+  ctx.fillStyle = '#ea580c';
+  ctx.fillRect(-6, -8 + flick, 12, 10);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(-3, -5 + flick, 6, 6);
+
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(-8, -14, 16, 6);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(-10, -15, 20, 2);
+
+  ctx.restore();
+}
+
+function drawSilverChest(ch) {
+  if (ch.opened) return;
+  ctx.save();
+  ctx.translate(Math.round(ch.x), Math.round(ch.y));
+  const glow = Math.sin(Date.now() * 0.008) * 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(-12, 8, 24, 5);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(-11, -8, 22, 17);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(-11, -2, 22, 3);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(-3, -3, 6, 6);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-2, -15 + glow, 4, 4);
+  ctx.restore();
+}
+
+function drawAnimal(a) {
+  ctx.save();
+  const hop = Math.abs(Math.sin(a.hopTimer)) * 3;
+  ctx.translate(Math.round(a.x), Math.round(a.y - hop));
+  ctx.scale(a.facing, 1);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.24)';
+  ctx.fillRect(-6, 6 + hop, 12, 3);
+
+  if (a.hitTimer > 0) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-7, -9, 14, 16);
+  } else if (a.type === 'rabbit') {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-5, -2, 10, 8);
+    ctx.fillRect(2, -6, 5, 5);
+    ctx.fillRect(3, -11, 2, 5);
+  } else if (a.type === 'deer') {
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-8, -3, 15, 9);
+    ctx.fillRect(4, -9, 6, 7);
+    ctx.fillRect(-6, 6, 2, 4);
+    ctx.fillRect(4, 6, 2, 4);
+  } else {
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-4, -2, 8, 7);
+    ctx.fillRect(1, -6, 5, 5);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(-9, -8, 5, 8);
+  }
+  ctx.restore();
+}
+
+function drawMeatDrop(m) {
+  ctx.save();
+  const bob = Math.sin(Date.now() * 0.008) * 2;
+  ctx.translate(Math.round(m.x), Math.round(m.y + bob));
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(-6, 5, 12, 3);
+  ctx.fillStyle = '#e11d48';
+  ctx.fillRect(-6, -4, 10, 8);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(3, -2, 4, 4);
+  ctx.restore();
+}
+
+function drawWitch(x, y, facing) {
+  ctx.save();
+  const walkSwing = player.isMoving ? Math.sin(player.walkPhase) : 0;
+  const bob = player.isMoving ? -Math.abs(Math.cos(player.walkPhase)) * 3.5 : Math.sin(Date.now() * 0.004) * 1;
+  const atkProgress = player.attackAnim > 0 ? 1 - (player.attackAnim / (player.attackMax || 12)) : 0;
+  const lunge = player.attackAnim > 0 ? Math.sin(atkProgress * Math.PI) * 7 : 0;
+  const tilt = player.isMoving ? walkSwing * 0.08 : 0;
+
+  ctx.translate(Math.round(x + facing * lunge), Math.round(y + bob));
+  ctx.rotate(tilt);
+  ctx.scale(facing, 1);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.fillRect(-10, 14 - bob, 20, 5);
+
+  // Kaki kiri & kanan bergantian melangkah
+  const legL = player.isMoving ? Math.round(walkSwing * 4) : 0;
+  const legR = player.isMoving ? Math.round(-walkSwing * 4) : 0;
+  ctx.fillStyle = '#3c4f56';
+  ctx.fillRect(-7 + legL, 13, 5, 5);
+  ctx.fillRect(2 + legR, 13, 5, 5);
+
+  // Jubah & rok mengayun halus
+  const robeFlare = player.isMoving ? Math.round(Math.abs(walkSwing) * 2) : 0;
+  ctx.fillStyle = '#22333b';
+  ctx.fillRect(-10, 1, 20, 13);
+  ctx.fillRect(-12 - robeFlare, 7, 24 + robeFlare * 2, 7);
+
+  // Kepala
+  ctx.fillStyle = '#fce0c5';
+  ctx.fillRect(-7, -8, 14, 10);
+
+  // Mata berkedip
+  if (player.blinkAnim > 0) {
+    ctx.fillStyle = '#0b141a';
+    ctx.fillRect(-5, -3, 3, 1.5);
+    ctx.fillRect(2, -3, 3, 1.5);
+  } else {
+    ctx.fillStyle = '#0b141a';
+    ctx.fillRect(-5, -4, 3, 4);
+    ctx.fillRect(2, -4, 3, 4);
+    ctx.fillStyle = '#5eead4';
+    ctx.fillRect(-4, -2, 2, 2);
+    ctx.fillRect(3, -2, 2, 2);
+  }
+
+  // Rambut & topi penyihir
+  ctx.fillStyle = '#6d3b47';
+  ctx.fillRect(-9, -10, 18, 5);
+  ctx.fillRect(-10, -6, 3, 9);
+  ctx.fillRect(7, -6, 3, 8);
+
+  ctx.fillStyle = '#1f2d36';
+  ctx.fillRect(-16, -12, 32, 4);
+  ctx.fillRect(-10, -18, 20, 6);
+  ctx.fillRect(-6, -24, 12, 6);
+  ctx.fillRect(-1, -28, 7, 4);
+
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(-10, -14, 20, 3);
+  ctx.fillStyle = '#ea580c';
+  ctx.fillRect(2, -14, 4, 3);
+
+  // Senjata & ayunan serang
+  const armAngle = player.attackAnim > 0 ? Math.sin(atkProgress * Math.PI) * 1.15 : -walkSwing * 0.25;
+  ctx.save();
+  ctx.translate(9, -4);
+  ctx.rotate(armAngle);
+  if (player.hasSword && player.selectedSlot === 'sword') {
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(0, -18, 4, 18);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-2, -2, 8, 2);
+  } else {
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(0, -10, 3, 20);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-1, -14, 5, 5);
+  }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawSlash(s) {
+  ctx.save();
+  ctx.translate(Math.round(s.x), Math.round(s.y));
+  ctx.rotate(s.angle);
+  ctx.strokeStyle = '#67e8f9';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(-8, 0, 28, -0.9, 0.9);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(-6, 0, 23, -0.75, 0.75);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawThrust(t) {
+  ctx.save();
+  ctx.translate(Math.round(t.x), Math.round(t.y));
+  ctx.rotate(t.angle);
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(-16, -3, 38, 6);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(14, -2, 14, 4);
+  ctx.restore();
+}
+
+function drawEnemy(e) {
+  ctx.save();
+  const sc = e.isBoss ? 2.25 : 1;
+  ctx.translate(Math.round(e.x), Math.round(e.y));
+  ctx.scale(sc, sc);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.fillRect(-9, 10, 18, 5);
+
+  if (e.hitTimer > 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-10, -12, 20, 24);
+  } else if (e.type === 'big_skeleton' || e.type === 'skeleton') {
+    ctx.fillStyle = e.isBoss ? '#e2e8f0' : '#f5f5f4';
+    ctx.fillRect(-6, -10, 12, 9);
+    ctx.fillStyle = e.isBoss ? '#ef4444' : '#1c1917';
+    ctx.fillRect(-4, -7, 2, 3); ctx.fillRect(2, -7, 2, 3);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-5, 0, 10, 10);
+    if (e.isBoss) {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-8, -15, 16, 5);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-2, -14, 4, 3);
+    }
+  } else if (e.type === 'big_zombie') {
+    ctx.fillStyle = '#3f6212';
+    ctx.fillRect(-7, -10, 14, 9);
+    ctx.fillStyle = '#4d7c0f';
+    ctx.fillRect(-7, 0, 14, 11);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-4, -7, 2, 2); ctx.fillRect(2, -7, 2, 2);
+    ctx.fillStyle = '#a855f7';
+    ctx.fillRect(-8, -14, 16, 4);
+  } else if (e.type === 'big_goblin') {
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(-7, -10, 14, 9);
+    ctx.fillRect(-10, -8, 3, 3); ctx.fillRect(7, -8, 3, 3);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-8, 0, 16, 11);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-4, -7, 2, 2); ctx.fillRect(2, -7, 2, 2);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(-8, -14, 16, 4);
+  } else if (e.type === 'bandit') {
+    ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-8, -2, 16, 13);
+    ctx.fillStyle = '#e5c1a1'; ctx.fillRect(-6, -10, 12, 8);
+    ctx.fillStyle = '#1c1917'; ctx.fillRect(-7, -12, 14, 5);
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(7, -6, 3, 14);
+  } else {
+    ctx.fillStyle = '#16a34a'; ctx.fillRect(-9, -2, 18, 12);
+    ctx.fillStyle = '#4ade80'; ctx.fillRect(-6, -5, 12, 5);
+    ctx.fillStyle = '#052e16'; ctx.fillRect(-4, 2, 2, 2); ctx.fillRect(2, 2, 2, 2);
+  }
+
+  if (autoLock && e === lockedTarget) {
+    const bobMark = Math.sin(Date.now() * 0.01) * 2;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-12, -17 + bobMark, 24, 31);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-3, -24 + bobMark, 6, 4);
+  }
+
+  ctx.restore();
+}
+
+function drawBossAttack(ba) {
+  ctx.save();
+  if (ba.kind === 'earth') {
+    const prog = 1 - (ba.life / ba.maxLife);
+    const h = Math.sin(prog * Math.PI) * 26;
+    ctx.fillStyle = 'rgba(120, 53, 15, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(ba.x, ba.y + 8, ba.radius, ba.radius * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(Math.round(ba.x - 10), Math.round(ba.y + 6 - h), 20, Math.round(h));
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(Math.round(ba.x - 7), Math.round(ba.y + 6 - h - 6), 14, 7);
+  } else if (ba.kind === 'quake') {
+    const prog = 1 - (ba.life / ba.maxLife);
+    const r = ba.radius + prog * (ba.maxRadius - ba.radius);
+    ctx.strokeStyle = `rgba(250, 204, 21, ${1 - prog})`;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(ba.x, ba.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (ba.kind === 'iron') {
+    ctx.translate(Math.round(ba.x), Math.round(ba.y));
+    ctx.rotate(ba.angle);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-12, -3, 24, 6);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(8, -4, 8, 8);
+  }
+  ctx.restore();
+}
+
+function drawDragonBeam(d) {
+  ctx.save();
+  ctx.translate(Math.round(d.x), Math.round(d.y));
+  ctx.rotate(d.angle);
+  const pulse = Math.sin(Date.now() * 0.04) * 5;
+
+  ctx.fillStyle = '#ea580c';
+  ctx.fillRect(0, -14 - pulse * 0.4, d.beamLen || 220, 28 + pulse * 0.8);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(6, -7, (d.beamLen || 220) - 10, 14);
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(-14, -10, 24, 20);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(2, -5, 4, 3);
+  ctx.fillRect(2, 2, 4, 3);
+
+  ctx.restore();
+}
+
+function drawRainSword(rs) {
+  ctx.save();
+  ctx.translate(Math.round(rs.x), Math.round(rs.y));
+  ctx.rotate(0.55);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(-3, -18, 6, 28);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(-8, 6, 16, 3);
+  ctx.restore();
+}
+
+// === LOOP UPDATE ===
+function update() {
+  if (gamePaused) return;
+
+  if (dialogActive) {
+    dialogTypeTimer++;
+    if (dialogTypeTimer >= 2 && dialogCharIndex < dialogFullText.length) {
+      dialogTypeTimer = 0;
+      dialogCharIndex++;
+      document.getElementById('dialog-msg').textContent = dialogFullText.slice(0, dialogCharIndex);
+    }
+    return;
+  }
+
+  if (gameOver) return;
+
+  lockedTarget = autoLock ? findNearestEnemy() : null;
+
+  nearbyNpc = null;
+  for (let i = 0; i < npcs.length; i++) {
+    if (Math.hypot(player.x - npcs[i].x, player.y - npcs[i].y) < 46) {
+      nearbyNpc = npcs[i];
+      break;
+    }
+  }
+
+  let mx = joyDx, my = joyDy;
+  if (keys['w'] || keys['arrowup']) my -= 1;
+  if (keys['s'] || keys['arrowdown']) my += 1;
+  if (keys['a'] || keys['arrowleft']) mx -= 1;
+  if (keys['d'] || keys['arrowright']) mx += 1;
+
+  const mag = Math.hypot(mx, my);
+  if (mag > 0.1) {
+    player.isMoving = true;
+    mx /= Math.max(1, mag); my /= Math.max(1, mag);
+    const nx = Math.max(24, Math.min(WORLD_W - 24, player.x + mx * player.speed));
+    const ny = Math.max(24, Math.min(WORLD_H - 24, player.y + my * player.speed));
+    if (!isInPond(nx, ny, 6)) {
+      player.x = nx;
+      player.y = ny;
+    }
+    player.dirX = mx; player.dirY = my;
+    if (Math.abs(mx) > 0.1) player.facing = mx > 0 ? 1 : -1;
+    player.walkPhase += 0.26;
+    player.stepSoundTimer--;
+    if (player.stepSoundTimer <= 0) {
+      playStepSound();
+      player.stepSoundTimer = 17;
+    }
+  } else {
+    player.isMoving = false;
+  }
+
+  if (player.attackAnim > 0) player.attackAnim--;
+
+  player.blinkTimer--;
+  if (player.blinkTimer <= 0) {
+    player.blinkAnim = 8;
+    player.blinkTimer = 145 + Math.floor(Math.random() * 130);
+  }
+  if (player.blinkAnim > 0) player.blinkAnim--;
+
+  if (cookingSpot.cookCooldown > 0) cookingSpot.cookCooldown--;
+  if (screenShake > 0) screenShake--;
+
+  if (silverChest.opened) {
+    chestRespawnTimer++;
+    if (chestRespawnTimer >= 540) {
+      chestRespawnTimer = 0;
+      randomizeSilverChestPos();
+      showToast('✨ Chest Pedang Silver muncul di lokasi baru!');
+    }
+  }
+
+  if (Math.hypot(player.x - cookingSpot.x, player.y - cookingSpot.y) < 38 && player.rawMeat > 0 && cookingSpot.cookCooldown <= 0) {
+    player.rawMeat--;
+    player.cookedMeat++;
+    cookingSpot.cookCooldown = 45;
+    player.selectedSlot = 'cooked';
+    playPickupSound();
+    renderHotbar();
+    showToast('🔥 Daging dimasak jadi 🍖 Daging Masak!');
+  }
+
+  for (let i = meatDrops.length - 1; i >= 0; i--) {
+    const m = meatDrops[i];
+    if (Math.hypot(player.x - m.x, player.y - m.y) < 28) {
+      player.rawMeat++;
+      player.selectedSlot = 'meat';
+      meatDrops.splice(i, 1);
+      playPickupSound();
+      renderHotbar();
+      showToast('🥩 Dapat Daging! Bawa ke Tempat Masak di map.');
+    }
+  }
+
+  animals.forEach(a => {
+    if (a.hitTimer > 0) a.hitTimer--;
+    a.moveTimer--;
+    if (a.moveTimer <= 0) {
+      a.moveTimer = 50 + Math.floor(Math.random() * 90);
+      if (Math.random() < 0.65) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = a.type === 'rabbit' ? 0.9 : 0.65;
+        a.vx = Math.cos(ang) * spd;
+        a.vy = Math.sin(ang) * spd;
+        if (Math.abs(a.vx) > 0.05) a.facing = a.vx > 0 ? 1 : -1;
+      } else {
+        a.vx = 0; a.vy = 0;
+      }
+    }
+    if (Math.hypot(a.vx, a.vy) > 0.05) {
+      const nx = Math.max(40, Math.min(WORLD_W - 40, a.x + a.vx));
+      const ny = Math.max(40, Math.min(WORLD_H - 40, a.y + a.vy));
+      if (!isInPond(nx, ny, 8)) {
+        a.x = nx; a.y = ny;
+      }
+      a.hopTimer += 0.25;
+    } else {
+      a.hopTimer = 0;
+    }
+  });
+
+  // Update semua cooldown terpisah
+  if (player.basicCdWand > 0) player.basicCdWand--;
+  if (player.basicCdSword > 0) player.basicCdSword--;
+  if (player.s1CdWand > 0) player.s1CdWand--;
+  if (player.s1CdSword > 0) player.s1CdSword--;
+  if (player.s2CdWand > 0) player.s2CdWand--;
+  if (player.s2CdSword > 0) player.s2CdSword--;
+  if (player.ultCdWand > 0) player.ultCdWand--;
+  if (player.ultCdSword > 0) player.ultCdSword--;
+  syncSkillButtons();
+
+  if (player.invuln > 0) player.invuln--;
+  if (toastTimer > 0) {
+    toastTimer--;
+    if (toastTimer === 0) document.getElementById('toast').style.display = 'none';
+  }
+
+  if (!silverChest.opened && Math.hypot(player.x - silverChest.x, player.y - silverChest.y) < 36) {
+    silverChest.opened = true;
+    player.hasSword = true;
+    player.selectedSlot = 'sword';
+    playPickupSound();
+    renderHotbar();
+    showToast('🥈 Dapat Pedang Berkilau dari Chest Silver!');
+  }
+
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if (p.kind !== 'magic_basic') {
+      particles.push({ x: p.x, y: p.y, vx: (Math.random()-0.5)*1.5, vy: (Math.random()-0.5)*1.5, life: 12, color: '#fde047' });
+    }
+    let hit = false;
+    for (let j = 0; j < enemies.length; j++) {
+      const e = enemies[j];
+      const hitRad = e.isBoss ? 34 : 16;
+      if (Math.hypot(p.x - e.x, p.y - e.y) < p.radius + hitRad) {
+        applyDamageToEnemy(e, p.dmg, p.kind === 'magic_basic' ? '#7dd3fc' : (p.kind === 'fire4' ? '#ef4444' : '#fb923c'));
+        hit = true;
+        break;
+      }
+    }
+    if (!hit) damageAnimalsInArc(p.x, p.y, p.radius + 10, p.dmg);
+    if (hit || p.life <= 0) projectiles.splice(i, 1);
+  }
+
+  for (let i = swordRain.length - 1; i >= 0; i--) {
+    const rs = swordRain[i];
+    rs.x += (rs.tx - rs.x) * 0.24;
+    rs.y += (rs.ty - rs.y) * 0.24;
+    if (Math.hypot(rs.tx - rs.x, rs.ty - rs.y) < 12) {
+      slashes.push({ x: rs.tx, y: rs.ty, angle: Math.PI / 2, life: 8 });
+      for (let j = 0; j < enemies.length; j++) {
+        const e = enemies[j];
+        const rad = e.isBoss ? 48 : 30;
+        if (Math.hypot(rs.tx - e.x, rs.ty - e.y) <= 52 + rad) {
+          applyDamageToEnemy(e, rs.dmg, '#38bdf8');
+        }
+      }
+      damageAnimalsInArc(rs.tx, rs.ty, 45, rs.dmg);
+      swordRain.splice(i, 1);
+    }
+  }
+
+  for (let i = dragons.length - 1; i >= 0; i--) {
+    const d = dragons[i];
+    d.x += d.vx; d.y += d.vy; d.life--;
+    particles.push({ x: d.x + (Math.random()-0.5)*16, y: d.y + (Math.random()-0.5)*16, vx: (Math.random()-0.5)*2, vy: (Math.random()-0.5)*2, life: 14, color: '#f97316' });
+    if (d.life <= 0) dragons.splice(i, 1);
+  }
+
+  for (let i = slashes.length - 1; i >= 0; i--) {
+    slashes[i].life--;
+    if (slashes[i].life <= 0) slashes.splice(i, 1);
+  }
+  for (let i = thrusts.length - 1; i >= 0; i--) {
+    thrusts[i].life--;
+    if (thrusts[i].life <= 0) thrusts.splice(i, 1);
+  }
+
+  // Update jurus serangan Boss (Tanah, Gempa, Besi)
+  for (let i = bossAttacks.length - 1; i >= 0; i--) {
+    const ba = bossAttacks[i];
+    ba.life--;
+    if (ba.kind === 'iron') {
+      ba.x += ba.vx;
+      ba.y += ba.vy;
+    }
+    const curRad = ba.kind === 'quake'
+      ? ba.radius + (1 - ba.life / ba.maxLife) * (ba.maxRadius - ba.radius)
+      : ba.radius;
+    if (!ba.hit && Math.hypot(player.x - ba.x, player.y - ba.y) <= curRad + 12) {
+      ba.hit = true;
+      damagePlayer(ba.dmg, ba.kind === 'iron' ? '#cbd5e1' : '#facc15');
+    }
+    if (ba.life <= 0) bossAttacks.splice(i, 1);
+  }
+
+  const bossWrap = document.getElementById('boss-bar-wrap');
+  const bossBar = document.getElementById('boss-bar');
+  const bossLabel = document.getElementById('boss-label');
+  if (boss && boss.hp > 0) {
+    bossWrap.style.display = 'block';
+    bossLabel.textContent = `${boss.name} [${boss.skillType}] (${Math.max(0, boss.hp)}/${boss.maxHp})`;
+    bossBar.style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+  } else {
+    bossWrap.style.display = 'none';
+  }
+
+  enemies.forEach(e => {
+    if (e.hitTimer > 0) e.hitTimer--;
+    const dist = Math.hypot(player.x - e.x, player.y - e.y);
+    const aggroRange = e.isBoss ? 540 : 220;
+    if (dist < aggroRange && dist > 18) {
+      const nx = e.x + ((player.x - e.x) / dist) * e.speed;
+      const ny = e.y + ((player.y - e.y) / dist) * e.speed;
+      if (!isInPond(nx, ny, 8)) {
+        e.x = nx; e.y = ny;
+      }
+    }
+    if (e.isBoss) {
+      e.skillCd--;
+      if (e.skillCd <= 0 && dist < 440) {
+        e.skillCd = 190;
+        triggerBossSpecialSkill(e);
+      }
+    }
+    if (dist < (e.isBoss ? 34 : 19)) {
+      damagePlayer(e.isBoss ? (14 + currentLevel * 3) : 6);
+    }
+  });
+
+  stones.forEach(s => {
+    if (!s.collected && Math.hypot(player.x - s.x, player.y - s.y) < 28) {
+      s.collected = true;
+      playPickupSound();
+      document.getElementById('hud-' + s.id).classList.add('found');
+      renderHotbar();
+      showToast(`✨ ${s.name} ditemukan!`);
+      spawnBossIfReady();
+    }
+  });
+
+  clues.forEach(c => {
+    if (Math.hypot(player.x - c.x, player.y - c.y) < 36 && toastTimer <= 0) {
+      showToast(c.text);
+    }
+  });
+
+  if (isRaining) {
+    rainDrops.forEach(r => {
+      r.x -= 2.2;
+      r.y += r.spd;
+      if (r.y > canvas.height || r.x < -20) {
+        r.x = Math.random() * (canvas.width + 120);
+        r.y = -15;
+      }
+    });
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    particles[i].x += particles[i].vx;
+    particles[i].y += particles[i].vy;
+    particles[i].life--;
+    if (particles[i].life <= 0) particles.splice(i, 1);
+  }
+  for (let i = damageTexts.length - 1; i >= 0; i--) {
+    damageTexts[i].y += damageTexts[i].vy;
+    damageTexts[i].life--;
+    if (damageTexts[i].life <= 0) damageTexts.splice(i, 1);
+  }
+}
+
+function drawMinimap() {
+  const cfg = LEVEL_CONFIG[currentLevel];
+  const mw = miniCanvas.width;
+  const mh = miniCanvas.height;
+  const sx = mw / WORLD_W;
+  const sy = mh / WORLD_H;
+
+  miniCtx.fillStyle = cfg.grassAlt;
+  miniCtx.fillRect(0, 0, mw, mh);
+
+  miniCtx.fillStyle = cfg.pathColor;
+  miniCtx.fillRect(WORLD_W / 2 * sx - 1, 0, 2, mh);
+  miniCtx.fillRect(0, WORLD_H / 2 * sy - 1, mw, 2);
+
+  miniCtx.fillStyle = '#0284c7';
+  miniCtx.beginPath();
+  miniCtx.ellipse(pond.x * sx, pond.y * sy, pond.rx * sx, pond.ry * sy, 0, 0, Math.PI * 2);
+  miniCtx.fill();
+
+  miniCtx.fillStyle = '#fde68a';
+  houses.forEach(h => miniCtx.fillRect(h.x * sx - 1.5, h.y * sy - 1.5, 3, 3));
+
+  miniCtx.fillStyle = '#f472b6';
+  npcs.forEach(n => miniCtx.fillRect(n.x * sx - 1.5, n.y * sy - 1.5, 3, 3));
+
+  miniCtx.fillStyle = '#94a3b8';
+  miniCtx.fillRect(oldCastle.x * sx - 3.5, oldCastle.y * sy - 3.5, 7, 7);
+
+  miniCtx.fillStyle = '#fb923c';
+  miniCtx.fillRect(cookingSpot.x * sx - 2.5, cookingSpot.y * sy - 2.5, 5, 5);
+
+  if (!silverChest.opened) {
+    miniCtx.fillStyle = '#e2e8f0';
+    miniCtx.fillRect(silverChest.x * sx - 2.5, silverChest.y * sy - 2.5, 5, 5);
+  }
+
+  stones.forEach(s => {
+    if (s.collected) return;
+    miniCtx.fillStyle = s.color;
+    miniCtx.fillRect(s.x * sx - 2.5, s.y * sy - 2.5, 5, 5);
+  });
+
+  enemies.forEach(e => {
+    if (e.isBoss && !player.hasSword) return;
+    const r = e.isBoss ? 5 : 2.5;
+    miniCtx.fillStyle = e.isBoss ? '#ef4444' : '#fca5a5';
+    miniCtx.fillRect(e.x * sx - r/2, e.y * sy - r/2, r, r);
+  });
+
+  miniCtx.fillStyle = '#ffffff';
+  miniCtx.fillRect(player.x * sx - 2.5, player.y * sy - 2.5, 5, 5);
+}
+
+function draw() {
+  const cfg = LEVEL_CONFIG[currentLevel];
+  const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+  const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+  const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2)) + shakeX;
+  const camY = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2)) + shakeY;
+
+  ctx.fillStyle = isRaining ? '#1d3b22' : cfg.grassMain;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(-camX, -camY);
+
+  ctx.fillStyle = isRaining ? '#17301b' : cfg.grassAlt;
+  for (let gx = 0; gx < WORLD_W; gx += 64) {
+    for (let gy = 0; gy < WORLD_H; gy += 64) {
+      if ((gx + gy) % 128 === 0) ctx.fillRect(gx, gy, 32, 32);
+    }
+  }
+  ctx.fillStyle = cfg.pathColor;
+  ctx.fillRect(WORLD_W / 2 - 14, 180, 28, WORLD_H - 360);
+  ctx.fillRect(180, WORLD_H / 2 - 14, WORLD_W - 360, 28);
+
+  drawPond();
+
+  const gSway = Math.sin(Date.now() * 0.005) * 2;
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 2;
+  grassTufts.forEach(g => {
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.y);
+    ctx.lineTo(g.x - 3 + gSway, g.y - 7);
+    ctx.moveTo(g.x, g.y);
+    ctx.lineTo(g.x + 3 + gSway, g.y - 7);
+    ctx.stroke();
+  });
+
+  flowers.forEach(fl => {
+    ctx.fillStyle = fl.color;
+    ctx.fillRect(fl.x, fl.y, 3, 3);
+  });
+
+  ctx.strokeStyle = '#14532d';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+
+  houses.forEach(drawHouse);
+  npcs.forEach(drawNpc);
+  drawOldCastle(oldCastle);
+  drawCookingSpot(cookingSpot);
+  drawSilverChest(silverChest);
+
+  clues.forEach(c => {
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(c.x - 10, c.y - 12, 20, 14);
+    ctx.fillRect(c.x - 2, c.y + 2, 4, 10);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(c.x - 7, c.y - 9, 14, 2);
+    ctx.fillRect(c.x - 7, c.y - 5, 10, 2);
+  });
+
+  const pulse = Math.sin(Date.now() * 0.006) * 3;
+  stones.forEach(s => {
+    if (s.collected) return;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(s.x - 8, s.y + 10, 16, 5);
+    ctx.fillStyle = s.color;
+    ctx.fillRect(s.x - 7, s.y - 10 + pulse, 14, 16);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(s.x - 4, s.y - 7 + pulse, 4, 4);
+  });
+
+  animals.forEach(drawAnimal);
+  meatDrops.forEach(drawMeatDrop);
+  enemies.forEach(drawEnemy);
+  bossAttacks.forEach(drawBossAttack);
+
+  if (player.invuln % 8 < 4) drawWitch(player.x, player.y, player.facing);
+
+  slashes.forEach(drawSlash);
+  thrusts.forEach(drawThrust);
+
+  projectiles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  dragons.forEach(drawDragonBeam);
+  swordRain.forEach(drawRainSword);
+
+  tallTrees.forEach(t => {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.scale(t.scale, t.scale);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(-14, 12, 28, 6);
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(-5, -t.tall + 16, 10, t.tall);
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(-20, -t.tall - 10, 40, 26);
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(-14, -t.tall - 22, 28, 15);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(-9, -t.tall - 20, 9, 5);
+    ctx.restore();
+  });
+
+  particles.forEach(pt => {
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+  });
+
+  ctx.font = 'bold 13px monospace';
+  ctx.textAlign = 'center';
+  damageTexts.forEach(dt => {
+    ctx.fillStyle = '#000';
+    ctx.fillText(dt.text, Math.round(dt.x) + 1, Math.round(dt.y) + 1);
+    ctx.fillStyle = dt.color;
+    ctx.fillText(dt.text, Math.round(dt.x), Math.round(dt.y));
+  });
+
+  ctx.restore();
+
+  if (isRaining) {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    rainDrops.forEach(r => {
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x - 2, r.y + r.len);
+    });
+    ctx.stroke();
+  }
+
+  drawMinimap();
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
